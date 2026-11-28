@@ -4,16 +4,18 @@
 // The source follows Make's local development layout (src/makecomapp.json), so the
 // Make Apps Editor for VS Code can open the same folder.
 //
-//   node scripts/make-app.mjs check           validates the files, without network
+//   node scripts/make-app.mjs check           validates the files and runs the function tests, without network
 //   node scripts/make-app.mjs create          creates the app in Make, once
 //   node scripts/make-app.mjs deploy [--icon] sends every component to Make
 //
 // The API token comes from MAKE_API_TOKEN or from the origin's apikeyFile
 // (.secrets/apikey, ignored by git). It needs the sdk-apps:read and sdk-apps:write scopes.
 
+import assert from 'node:assert/strict';
 import { readFile, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -33,6 +35,60 @@ const CONNECTION_SECTIONS = { communication: 'api', params: 'parameters' };
 
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'));
 const fromSrc = (relative) => path.join(SRC, relative);
+
+// Loads each custom IML function in its own context, as Make does (built-in objects and
+// Buffer only), and runs its test file there with Make's it() and assert.
+async function checkFunctions(manifest, problems) {
+  const loaded = {};
+  for (const [name, fn] of Object.entries(manifest.components.function ?? {})) {
+    const { code, test } = fn.codeFiles ?? {};
+    if (!code) {
+      problems.push(`function ${name}: no code file`);
+      continue;
+    }
+    const context = vm.createContext({ Buffer });
+    try {
+      vm.runInContext(await readFile(fromSrc(code), 'utf8'), context, { filename: code, timeout: 10_000 });
+    } catch (error) {
+      problems.push(`${code}: ${error.message}`);
+      continue;
+    }
+    if (typeof context[name] !== 'function') {
+      problems.push(`${code}: does not declare function ${name}`);
+      continue;
+    }
+    loaded[name] = context[name];
+    if (!test) continue;
+    const tests = [];
+    context.it = (title, body) => tests.push({ title, body });
+    context.assert = assert;
+    try {
+      vm.runInContext(await readFile(fromSrc(test), 'utf8'), context, { filename: test });
+      for (const { title, body } of tests) {
+        try {
+          await body();
+        } catch (error) {
+          problems.push(`${test}: "${title}" failed: ${error.message}`);
+        }
+      }
+    } catch (error) {
+      problems.push(`${test}: ${error.message}`);
+    }
+  }
+  return loaded;
+}
+
+// Every error code that the Base raises as a DataError must have its own message, not the
+// generic one: a code added to that list without a message is caught here.
+function checkErrorMessages(base, functions, problems) {
+  const { errorMessage } = functions;
+  if (!errorMessage) return;
+  const list = /contains\('([^']+)'/.exec(base.response?.error?.type ?? '')?.[1] ?? '';
+  const generic = errorMessage(undefined);
+  for (const code of list.split(',').filter(Boolean)) {
+    if (errorMessage(code) === generic) problems.push(`errorMessage: no message for ${code}, listed in the Base`);
+  }
+}
 
 async function check(manifest, app) {
   const problems = [];
@@ -74,6 +130,13 @@ async function check(manifest, app) {
     if (times !== 1) problems.push(`module ${name}: listed ${times} times in groups`);
   }
   for (const name of grouped) if (!modules[name]) problems.push(`groups: unknown module ${name}`);
+
+  const functions = await checkFunctions(manifest, problems);
+  try {
+    checkErrorMessages(await readJson(fromSrc(base)), functions, problems);
+  } catch {
+    // An unreadable Base is already reported above.
+  }
   const universal = Object.values(modules).filter((m) => m.moduleType === 'universal').length;
   if (universal !== 1) problems.push(`Make requires exactly one universal module, found ${universal}`);
 
@@ -155,15 +218,36 @@ async function deploy(manifest, app, origin, { icon }) {
   if (!(await exists(api, appPath))) throw new Error(`app ${origin.appId} does not exist in Make: run create first`);
   const source = (file) => readFile(fromSrc(file), 'utf8');
   const general = manifest.generalCodeFiles;
+  const mapping = origin.idMapping;
+  let mappingChanged = false;
+  const remoteOf = (kind, local) => mapping[kind].find((item) => item.local === local)?.remote;
+
+  // The app's name and description, which create sends only once.
+  await api('PATCH', appPath, { json: { label: app.label, description: app.description } });
+  console.log(`app ${app.label}: name and description sent`);
+
+  // The Base calls the custom IML functions, so they go first.
+  const remoteFunctions = new Set((await api('GET', `${appPath}/functions`)).appFunctions.map((fn) => fn.name));
+  for (const [local, fn] of Object.entries(manifest.components.function ?? {})) {
+    // A function keeps the name it is created with: the mapping only records it.
+    const remote = remoteOf('function', local) ?? local;
+    if (!remoteFunctions.has(remote)) await api('POST', `${appPath}/functions`, { json: { name: remote } });
+    const functionPath = `${appPath}/functions/${remote}`;
+    await api('PUT', `${functionPath}/code`, { body: await source(fn.codeFiles.code), type: 'application/javascript' });
+    if (fn.codeFiles.test) {
+      await api('PUT', `${functionPath}/test`, { body: await source(fn.codeFiles.test), type: 'application/javascript' });
+    }
+    if (!remoteOf('function', local)) {
+      mapping.function.push({ local, remote });
+      mappingChanged = true;
+    }
+    console.log(`function ${local} -> ${remote}`);
+  }
 
   await api('PUT', `${appPath}/base`, { body: await source(general.base), type: 'application/jsonc' });
   if (general.common) await api('PUT', `${appPath}/common`, { json: await readJson(fromSrc(general.common)) });
   await api('PUT', `${appPath}/readme`, { body: await source(general.readme), type: 'text/markdown' });
   console.log('base, common data and docs sent');
-
-  const mapping = origin.idMapping;
-  let mappingChanged = false;
-  const remoteOf = (kind, local) => mapping[kind].find((item) => item.local === local)?.remote;
 
   for (const [local, connection] of Object.entries(manifest.components.connection)) {
     let remote = remoteOf('connection', local);
