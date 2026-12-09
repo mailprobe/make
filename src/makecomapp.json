@@ -76,13 +76,13 @@
         {
             "label": "Make",
             "baseUrl": "https://eu1.make.com/api",
-            "appId": "mailprobe-4iedvg",
+            "appId": "mailprobe",
             "appVersion": 1,
             "idMapping": {
                 "connection": [
                     {
                         "local": "mailprobe",
-                        "remote": "mailprobe-4iedvg"
+                        "remote": "mailprobe"
                     }
                 ],
                 "module": [
