@@ -28,7 +28,7 @@ node scripts/make-app.mjs check
 node scripts/make-app.mjs deploy --icon
 ```
 
-Deploying needs a Make API token with the `sdk-apps:read` and `sdk-apps:write` scopes, in `MAKE_API_TOKEN` or in `.secrets/apikey` (ignored by git). `branding/make-logo-512.png` is the logo: Make paints its transparent areas in the theme colour `#6C5CE7` and its black areas in white. Make draws the logo in a circle with its own margin, so the letter fills the square almost to its edges.
+Deploying needs a Make API token with the `sdk-apps:read` and `sdk-apps:write` scopes, in `MAKE_API_TOKEN` or in `.secrets/apikey` (ignored by git). `branding/make-logo-512.png` is the logo: Make paints its transparent areas in the theme colour `#6C5CE7` and its black areas in white. Make draws the logo in a circle with its own margin, so the envelope fills the square almost to its edges. The check mark is cut out of its badge, so Make paints it in the theme colour.
 
 ## License
 
