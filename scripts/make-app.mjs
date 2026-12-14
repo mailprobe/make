@@ -298,6 +298,8 @@ async function deploy(manifest, app, origin, { icon }) {
           ...(module.actionCrud && { crud: module.actionCrud }),
         },
       });
+      // Make creates a module hidden; its review checklist wants every module visible.
+      await api('POST', `${modulePath}/public`);
     }
     if (!remoteOf('module', local)) {
       mapping.module.push({ local, remote });
