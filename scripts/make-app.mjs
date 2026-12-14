@@ -47,8 +47,11 @@ async function checkFunctions(manifest, problems) {
       continue;
     }
     const context = vm.createContext({ Buffer });
+    const source = await readFile(fromSrc(code), 'utf8');
+    // Make refuses the code of a function longer than this (HTTP 400 IM005).
+    if (source.length > 5000) problems.push(`${code}: ${source.length} characters, Make accepts 5,000 at most`);
     try {
-      vm.runInContext(await readFile(fromSrc(code), 'utf8'), context, { filename: code, timeout: 10_000 });
+      vm.runInContext(source, context, { filename: code, timeout: 10_000 });
     } catch (error) {
       problems.push(`${code}: ${error.message}`);
       continue;
@@ -79,14 +82,16 @@ async function checkFunctions(manifest, problems) {
 }
 
 // Every error code that the Base raises as a DataError must have its own message, not the
-// generic one: a code added to that list without a message is caught here.
+// generic one: a code added to that list without a message is caught here. The Base asks
+// fileErrorMessage first, when the app has it, then errorMessage.
 function checkErrorMessages(base, functions, problems) {
-  const { errorMessage } = functions;
+  const { errorMessage, fileErrorMessage } = functions;
   if (!errorMessage) return;
   const list = /contains\('([^']+)'/.exec(base.response?.error?.type ?? '')?.[1] ?? '';
   const generic = errorMessage(undefined);
+  const message = (code) => fileErrorMessage?.(code) || errorMessage(code);
   for (const code of list.split(',').filter(Boolean)) {
-    if (errorMessage(code) === generic) problems.push(`errorMessage: no message for ${code}, listed in the Base`);
+    if (message(code) === generic) problems.push(`errorMessage: no message for ${code}, listed in the Base`);
   }
 }
 
