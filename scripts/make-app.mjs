@@ -48,8 +48,10 @@ async function checkFunctions(manifest, problems) {
     }
     const context = vm.createContext({ Buffer });
     const source = await readFile(fromSrc(code), 'utf8');
-    // Make refuses the code of a function longer than this (HTTP 400 IM005).
+    // Make refuses the code of a function longer than this, or that does not start with its
+    // declaration, even after a comment (HTTP 400 IM005): comments go inside the function.
     if (source.length > 5000) problems.push(`${code}: ${source.length} characters, Make accepts 5,000 at most`);
+    if (!source.startsWith(`function ${name}(`)) problems.push(`${code}: must start with "function ${name}(", as Make requires`);
     try {
       vm.runInContext(source, context, { filename: code, timeout: 10_000 });
     } catch (error) {
