@@ -6,11 +6,11 @@ The [Make](https://www.make.com) app of the [MailProbe API](https://mailprobe.de
 
 | Module | API call |
 | --- | --- |
-| Verify an email address | `POST /api/v1/verify` with one address |
-| Get credit balance | `GET /api/v1/credits` |
-| Make an API call | any path under `https://mailprobe.dev/api` |
+| Verify an email address | `POST /v1/verify` with one address |
+| Get credit balance | `GET /v1/credits` |
+| Make an API call | any path under `https://api.mailprobe.dev` |
 
-The connection asks for a MailProbe API key, created on the [Developer page](https://mailprobe.dev/dashboard/#/developer) of the MailProbe account, and checks it against `GET /api/v1/credits`, which uses no credit. The key is sent only to `mailprobe.dev`.
+The connection asks for a MailProbe API key, created on the [Developer page](https://mailprobe.dev/dashboard/#/developer) of the MailProbe account, and checks it against `GET /v1/credits`, which uses no credit. The calls go to `https://api.mailprobe.dev`, the address of the MailProbe API, and the key is sent only there.
 
 ## How it behaves
 

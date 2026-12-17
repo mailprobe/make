@@ -1,5 +1,5 @@
 {
-    "url": "https://mailprobe.dev/api/v1/credits",
+    "url": "https://api.mailprobe.dev/v1/credits",
     "method": "GET",
     "headers": {
         "Authorization": "Bearer {{parameters.apiKey}}",

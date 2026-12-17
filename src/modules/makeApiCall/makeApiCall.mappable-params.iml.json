@@ -4,7 +4,7 @@
         "type": "text",
         "label": "URL",
         "required": true,
-        "help": "Enter the part of the URL that comes after `https://mailprobe.dev/api`. For example, `/v1/credits`. For the list of endpoints, see the [MailProbe API documentation](https://mailprobe.dev/api-docs/)."
+        "help": "Enter the part of the URL that comes after `https://api.mailprobe.dev`. For example, `/v1/credits`. For the list of endpoints, see the [MailProbe API documentation](https://mailprobe.dev/api-docs/)."
     },
     {
         "name": "method",

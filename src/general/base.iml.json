@@ -1,5 +1,5 @@
 {
-    "baseUrl": "https://mailprobe.dev/api",
+    "baseUrl": "https://api.mailprobe.dev",
     "headers": {
         "Authorization": "Bearer {{connection.apiKey}}",
         "User-Agent": "make-mailprobe/1.0"

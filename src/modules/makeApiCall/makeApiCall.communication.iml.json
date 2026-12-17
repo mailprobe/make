@@ -1,5 +1,5 @@
 {
-    "url": "https://mailprobe.dev/api/{{parameters.url}}",
+    "url": "https://api.mailprobe.dev/{{parameters.url}}",
     "method": "{{parameters.method}}",
     "headers": {
         "{{...}}": "{{toCollection(parameters.headers, 'key', 'value')}}"
